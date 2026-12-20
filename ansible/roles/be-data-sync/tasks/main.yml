@@ -1,0 +1,97 @@
+---
+- name: Deploy be-data-sync only on service role hosts
+  when: be_role | default('') == 'service'
+  block:
+    - name: Install Python 3.9, pip, and git via yum
+      ansible.builtin.yum:
+        name: "{{ data_sync_system_packages }}"
+        state: present
+      tags:
+        - install
+
+    - name: Ensure data-sync system group exists
+      ansible.builtin.group:
+        name: "{{ data_sync_service_group }}"
+        system: true
+        state: present
+      tags:
+        - install
+
+    - name: Ensure data-sync non-login system user exists
+      ansible.builtin.user:
+        name: "{{ data_sync_service_user }}"
+        group: "{{ data_sync_service_group }}"
+        system: true
+        shell: /sbin/nologin
+        home: "{{ data_sync_app_dir }}"
+        create_home: false
+        state: present
+      tags:
+        - install
+
+    - name: Ensure application directory exists
+      ansible.builtin.file:
+        path: "{{ data_sync_app_dir }}"
+        state: directory
+        owner: "{{ data_sync_service_user }}"
+        group: "{{ data_sync_service_group }}"
+        mode: "0755"
+      tags:
+        - install
+        - deploy
+
+    - name: Ensure secrets configuration directory exists
+      ansible.builtin.file:
+        path: "{{ data_sync_secrets_dir }}"
+        state: directory
+        owner: root
+        group: "{{ data_sync_service_group }}"
+        mode: "0750"
+      tags:
+        - install
+        - deploy
+
+    # On CentOS/Rocky 8, set allow_world_readable_tmpfiles = True in ansible.cfg
+    # if privilege drop to the non-login service user hits temp-file permission errors.
+    - name: Clone or update data-sync repository
+      ansible.builtin.git:
+        repo: "{{ data_sync_repo_url }}"
+        dest: "{{ data_sync_app_dir }}"
+        version: "{{ data_sync_repo_version }}"
+        update: true
+        force: false
+      become_user: "{{ data_sync_service_user }}"
+      notify: Restart data-sync service
+      tags:
+        - deploy
+
+    - name: Install Python dependencies into virtualenv
+      ansible.builtin.pip:
+        requirements: "{{ data_sync_requirements_file }}"
+        virtualenv: "{{ data_sync_venv_dir }}"
+        virtualenv_command: "{{ data_sync_python_bin }} -m venv"
+        state: present
+      become_user: "{{ data_sync_service_user }}"
+      notify: Restart data-sync service
+      tags:
+        - deploy
+
+    - name: Deploy data-sync systemd unit file
+      ansible.builtin.template:
+        src: data-sync.service.j2
+        dest: "/etc/systemd/system/{{ data_sync_service_name }}.service"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart data-sync service
+      tags:
+        - deploy
+
+    - name: Ensure data-sync service is enabled and running
+      ansible.builtin.systemd:
+        name: "{{ data_sync_service_name }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      tags:
+        - deploy

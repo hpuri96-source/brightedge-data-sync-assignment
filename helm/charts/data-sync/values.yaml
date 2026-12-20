@@ -1,0 +1,160 @@
+# Default values for local/dev rendering.
+# Override with values.staging.yaml or values.production.yaml.
+
+# Ignored when autoscaling.enabled is true.
+replicaCount: 1
+
+image:
+  # Placeholder image — swap for your Artifact Registry path before deploying.
+  repository: ghcr.io/brightedge/data-sync
+  pullPolicy: IfNotPresent
+  # Defaults to Chart.appVersion when empty.
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Port uvicorn binds inside the container (decoupled from service.port).
+containerPort: 8080
+
+serviceAccount:
+  # Keep disabled unless the app actually needs the Kubernetes API.
+  automount: false
+  # Pre-existing SA name (e.g. GKE Workload Identity); empty uses namespace default.
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+# PSS restricted-compatible pod security context.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+
+terminationGracePeriodSeconds: 30
+
+# Gives EndpointSlice/kube-proxy a few seconds to drain traffic before SIGTERM.
+# Drop this if you move to a distroless image without /bin/sh.
+lifecycle:
+  preStop:
+    enabled: true
+    sleepSeconds: 5
+
+service:
+  type: ClusterIP
+  port: 8080
+  targetPort: http
+  annotations: {}
+
+config:
+  appEnv: "development"
+  redisHost: "localhost"
+  redisPort: "6379"
+  logLevel: "DEBUG"
+  workers: "1"
+  maxConnections: "25"
+
+# In prod, set create: false and point existingSecret at an ESO-synced Secret.
+secret:
+  create: true
+  existingSecret: ""
+  redisPasswordKey: "REDIS_PASSWORD"
+  # Local placeholder only. Never commit real credentials here.
+  redisPassword: "change-me-local-only"
+
+extraEnv: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+  successThreshold: 1
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+  successThreshold: 1
+
+startupProbe:
+  enabled: true
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 12
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: null
+  behavior: {}
+
+# Note: with replicaCount=1 in dev, minAvailable=1 blocks voluntary node drains.
+# Staging (2 replicas) and prod (HPA min 3) are unaffected.
+pdb:
+  enabled: true
+  minAvailable: 1
+  maxUnavailable: null
+
+serviceMonitor:
+  enabled: true
+  # Defaults to release namespace when empty.
+  namespace: ""
+  additionalLabels:
+    release: kube-prometheus-stack
+  interval: 30s
+  scrapeTimeout: 10s
+  path: /metrics
+  scheme: http
+  honorLabels: false
+  metricRelabelings: []
+  relabelings: []
+
+# Zone spread for prod is patched in standard/data-sync/production/patch-deployment.yaml.
+topologySpreadConstraints: []
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# A 64Mi /tmp emptyDir is always mounted for readOnlyRootFilesystem.
+extraVolumes: []
+extraVolumeMounts: []

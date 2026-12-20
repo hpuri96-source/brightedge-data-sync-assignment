@@ -1,0 +1,26 @@
+# Local OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Ansible runtime files
+*.retry
+.vault_pass*
+ansible_facts/
+
+# Secrets / local env overrides (never commit real creds)
+.env
+.env.*
+secrets.env
+*.pem
+*.key
+
+# Python / temp artifacts
+__pycache__/
+*.py[cod]
+.venv/
+tmp/
+*.log

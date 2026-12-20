@@ -1,0 +1,41 @@
+# Staging overrides (2 replicas, INFO logs, staging Redis).
+replicaCount: 2
+
+image:
+  pullPolicy: Always
+
+config:
+  appEnv: "staging"
+  redisHost: "redis-master.data-sync-staging.svc.cluster.local"
+  redisPort: "6379"
+  logLevel: "INFO"
+  workers: "2"
+  maxConnections: "50"
+
+secret:
+  # Pass real value at deploy time with --set-string secret.redisPassword=... or use existingSecret.
+  create: true
+  existingSecret: ""
+  redisPassword: "change-me-staging-override-in-ci"
+
+resources:
+  requests:
+    cpu: 150m
+    memory: 192Mi
+  limits:
+    cpu: 350m
+    memory: 384Mi
+
+autoscaling:
+  enabled: false
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+serviceMonitor:
+  enabled: true
+  additionalLabels:
+    release: kube-prometheus-stack
+  interval: 30s
+  scrapeTimeout: 10s

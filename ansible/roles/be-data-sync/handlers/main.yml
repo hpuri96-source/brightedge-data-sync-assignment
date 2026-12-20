@@ -1,0 +1,7 @@
+---
+# Restart covers daemon_reload: true so systemd only reloads once per run.
+- name: Restart data-sync service
+  ansible.builtin.systemd:
+    name: "{{ data_sync_service_name }}"
+    state: restarted
+    daemon_reload: true

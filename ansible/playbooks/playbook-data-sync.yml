@@ -1,0 +1,9 @@
+---
+- name: Provision and deploy data-sync service on GCP VMs
+  hosts: service
+  become: true
+
+  # Tags are set per-task inside the role so --tags install and --tags deploy stay separate.
+  roles:
+    - role: be-data-sync
+      when: be_role | default('') == 'service'

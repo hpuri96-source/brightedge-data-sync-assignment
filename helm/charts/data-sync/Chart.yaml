@@ -1,0 +1,16 @@
+apiVersion: v2
+name: data-sync
+description: Helm chart for the BrightEdge data-sync FastAPI microservice on GKE
+type: application
+# Chart version tracks changes to this Helm chart (SemVer).
+version: 1.0.0
+# App version tracks the default data-sync container image release.
+appVersion: "1.0.0"
+keywords:
+  - fastapi
+  - data-sync
+  - brightedge
+  - seo-analytics
+maintainers:
+  - name: BrightEdge Platform Team
+    email: platform@brightedge.example.com

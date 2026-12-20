@@ -1,0 +1,44 @@
+# Managed by Ansible (role: be-data-sync). Do not edit manually.
+[Unit]
+Description=BrightEdge data-sync FastAPI microservice
+Documentation=https://github.com/brightedge/data-sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ data_sync_service_user }}
+Group={{ data_sync_service_group }}
+WorkingDirectory={{ data_sync_app_dir }}
+
+# Non-sensitive runtime configuration rendered from Ansible variables.
+Environment="APP_ENV={{ data_sync_app_env }}"
+Environment="REDIS_HOST={{ data_sync_redis_host }}"
+Environment="REDIS_PORT={{ data_sync_redis_port }}"
+Environment="LOG_LEVEL={{ data_sync_log_level }}"
+Environment="WORKERS={{ data_sync_workers }}"
+Environment="MAX_CONNECTIONS={{ data_sync_max_connections }}"
+
+# Optional secrets file (0640, root:{{ data_sync_service_group }}) for REDIS_PASSWORD.
+# Leading '-' lets the service start in smoke tests when the file isn't provisioned yet.
+EnvironmentFile=-{{ data_sync_secrets_file }}
+
+ExecStart={{ data_sync_venv_dir }}/bin/uvicorn {{ data_sync_uvicorn_app }} --host 0.0.0.0 --port {{ data_sync_port }} --workers {{ data_sync_workers }}
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30
+
+# Sent to journald so Promtail/Loki can pick it up.
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier={{ data_sync_service_name }}
+
+# Basic systemd hardening.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ data_sync_app_dir }}
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,28 @@
+# Patches Deployment/data-sync for production GKE:
+# - SECRET_CHECKSUM forces a rollout when an out-of-band Secret rotates (set real sha256 in CI).
+# - Spreads pods across GCP zones (hard) and nodes (soft).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: data-sync
+spec:
+  template:
+    metadata:
+      annotations:
+        SECRET_CHECKSUM: "replace-with-sha256-of-production-secret"
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: data-sync
+              app.kubernetes.io/instance: data-sync
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: data-sync
+              app.kubernetes.io/instance: data-sync

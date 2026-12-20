@@ -1,0 +1,33 @@
+---
+# Role defaults — overridden in group_vars/service.yml.
+
+data_sync_app_env: "staging"
+data_sync_redis_host: "127.0.0.1"
+data_sync_redis_port: 6379
+data_sync_log_level: "DEBUG"
+data_sync_workers: 4
+data_sync_max_connections: 100
+data_sync_port: 8080
+
+# Pin to a release tag or commit SHA rather than tracking main.
+data_sync_repo_url: "https://github.com/brightedge/data-sync.git"
+data_sync_repo_version: "v1.0.0"
+data_sync_app_dir: "/srv/data-sync"
+data_sync_venv_dir: "/srv/data-sync/venv"
+data_sync_requirements_file: "{{ data_sync_app_dir }}/requirements.txt"
+
+# Service account and out-of-band secrets file (REDIS_PASSWORD).
+data_sync_service_name: "data-sync"
+data_sync_service_user: "data-sync"
+data_sync_service_group: "data-sync"
+data_sync_secrets_dir: "/etc/data-sync"
+data_sync_secrets_file: "{{ data_sync_secrets_dir }}/secrets.env"
+
+# Python packages installed via yum on CentOS/Rocky 8.
+data_sync_system_packages:
+  - python39
+  - python39-pip
+  - git
+
+data_sync_python_bin: "/usr/bin/python3.9"
+data_sync_uvicorn_app: "app.main:app"

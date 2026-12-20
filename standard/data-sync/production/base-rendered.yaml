@@ -1,0 +1,294 @@
+---
+# Source: data-sync/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: data-sync
+  namespace: data-sync
+  labels:
+    helm.sh/chart: data-sync-1.0.0
+    app.kubernetes.io/name: data-sync
+    app.kubernetes.io/instance: data-sync
+    app.kubernetes.io/version: "v1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: data-sync
+      app.kubernetes.io/instance: data-sync
+---
+# Source: data-sync/templates/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: data-sync-secret
+  namespace: data-sync
+  labels:
+    helm.sh/chart: data-sync-1.0.0
+    app.kubernetes.io/name: data-sync
+    app.kubernetes.io/instance: data-sync
+    app.kubernetes.io/version: "v1.0.0"
+    app.kubernetes.io/managed-by: Helm
+type: Opaque
+data:
+  REDIS_PASSWORD: "Y2hhbmdlLW1lLXVzZS1leHRlcm5hbC1zZWNyZXRzLWluLXByb2Q="
+---
+# Source: data-sync/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: data-sync-config
+  namespace: data-sync
+  labels:
+    helm.sh/chart: data-sync-1.0.0
+    app.kubernetes.io/name: data-sync
+    app.kubernetes.io/instance: data-sync
+    app.kubernetes.io/version: "v1.0.0"
+    app.kubernetes.io/managed-by: Helm
+data:
+  APP_ENV: "production"
+  REDIS_HOST: "redis-master.data-sync.svc.cluster.local"
+  REDIS_PORT: "6379"
+  LOG_LEVEL: "INFO"
+  WORKERS: "4"
+  MAX_CONNECTIONS: "100"
+---
+# Source: data-sync/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: data-sync
+  namespace: data-sync
+  labels:
+    helm.sh/chart: data-sync-1.0.0
+    app.kubernetes.io/name: data-sync
+    app.kubernetes.io/instance: data-sync
+    app.kubernetes.io/version: "v1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: data-sync
+    app.kubernetes.io/instance: data-sync
+---
+# Source: data-sync/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: data-sync
+  namespace: data-sync
+  labels:
+    helm.sh/chart: data-sync-1.0.0
+    app.kubernetes.io/name: data-sync
+    app.kubernetes.io/instance: data-sync
+    app.kubernetes.io/version: "v1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  revisionHistoryLimit: 5
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: data-sync
+      app.kubernetes.io/instance: data-sync
+  template:
+    metadata:
+      annotations:
+        checksum/config: 5da8e3b7fbdf02b62f8dc9e5013d6031cc05737c3cd825f8c18f0c930cdebdbd
+        checksum/secret: 0dcd1c8ea8f641a1d21b08b708c36d2ecf3b54f3186bd197e18c70fd136938d6
+      labels:
+        helm.sh/chart: data-sync-1.0.0
+        app.kubernetes.io/name: data-sync
+        app.kubernetes.io/instance: data-sync
+        app.kubernetes.io/version: "v1.0.0"
+        app.kubernetes.io/managed-by: Helm
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: data-sync
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          image: "ghcr.io/brightedge/data-sync:v1.0.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: APP_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: data-sync-config
+                  key: APP_ENV
+            - name: REDIS_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: data-sync-config
+                  key: REDIS_HOST
+            - name: REDIS_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: data-sync-config
+                  key: REDIS_PORT
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: data-sync-config
+                  key: LOG_LEVEL
+            - name: WORKERS
+              valueFrom:
+                configMapKeyRef:
+                  name: data-sync-config
+                  key: WORKERS
+            - name: MAX_CONNECTIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: data-sync-config
+                  key: MAX_CONNECTIONS
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: data-sync-secret
+                  key: REDIS_PASSWORD
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - sleep 5
+          startupProbe:
+            failureThreshold: 12
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 3
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            successThreshold: 1
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 250m
+              memory: 256Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+# Source: data-sync/templates/hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: data-sync
+  namespace: data-sync
+  labels:
+    helm.sh/chart: data-sync-1.0.0
+    app.kubernetes.io/name: data-sync
+    app.kubernetes.io/instance: data-sync
+    app.kubernetes.io/version: "v1.0.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: data-sync
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      policies:
+        - periodSeconds: 60
+          type: Percent
+          value: 25
+      selectPolicy: Min
+      stabilizationWindowSeconds: 300
+    scaleUp:
+      policies:
+        - periodSeconds: 60
+          type: Percent
+          value: 100
+        - periodSeconds: 60
+          type: Pods
+          value: 4
+      selectPolicy: Max
+      stabilizationWindowSeconds: 60
+---
+# Source: data-sync/templates/servicemonitor.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: data-sync
+  namespace: data-sync
+  labels:
+    helm.sh/chart: data-sync-1.0.0
+    app.kubernetes.io/name: data-sync
+    app.kubernetes.io/instance: data-sync
+    app.kubernetes.io/version: "v1.0.0"
+    app.kubernetes.io/managed-by: Helm
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: data-sync
+      app.kubernetes.io/instance: data-sync
+  namespaceSelector:
+    matchNames:
+      - data-sync
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      scheme: http
+      honorLabels: false
