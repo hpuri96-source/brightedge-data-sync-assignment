@@ -13,11 +13,10 @@ config:
   maxConnections: "100"
 
 secret:
-  # In live GKE prod, flip create: false and set existingSecret to the ESO-synced Secret.
-  # Left create: true here with a placeholder so helm template works standalone.
-  create: true
-  existingSecret: ""
-  redisPassword: "change-me-use-external-secrets-in-prod"
+  # Provision this Secret through External Secrets Operator before deployment.
+  create: false
+  existingSecret: "data-sync-redis"
+  redisPasswordKey: "REDIS_PASSWORD"
 
 # Sized for 4 uvicorn workers with a 1:2 request/limit ratio to keep HPA math predictable.
 resources:

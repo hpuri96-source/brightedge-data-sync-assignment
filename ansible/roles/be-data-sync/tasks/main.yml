@@ -3,6 +3,7 @@
   when: be_role | default('') == 'service'
   block:
     - name: Install Python 3.9, pip, and git via yum
+      # noqa: fqcn[action-core] -- assignment specifies yum on CentOS/Rocky 8 (symlinked to dnf)
       ansible.builtin.yum:
         name: "{{ data_sync_system_packages }}"
         state: present
@@ -60,6 +61,7 @@
         version: "{{ data_sync_repo_version }}"
         update: true
         force: false
+      become: true
       become_user: "{{ data_sync_service_user }}"
       notify: Restart data-sync service
       tags:
@@ -71,6 +73,7 @@
         virtualenv: "{{ data_sync_venv_dir }}"
         virtualenv_command: "{{ data_sync_python_bin }} -m venv"
         state: present
+      become: true
       become_user: "{{ data_sync_service_user }}"
       notify: Restart data-sync service
       tags:

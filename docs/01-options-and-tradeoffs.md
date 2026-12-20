@@ -19,11 +19,11 @@ When I'd change it: if we adopt Argo CD or Flux with native Helm+Kustomize rende
 | Option | Upside | Downside |
 |---|---|---|
 | Plaintext in values files | Zero setup | Leaked creds in Git and Helm release Secrets — no |
-| Chart Secret + `existingSecret` toggle (picked here) | Works standalone for `helm template` and lets prod opt out cleanly | Takes discipline to enforce `secret.create: false` in prod |
+| Chart Secret + `existingSecret` toggle (picked here) | Dev/staging render standalone; production references an externally managed Secret | Production needs ESO and the Secret provisioned before rollout |
 | External Secrets Operator + GCP Secret Manager | Central rotation, IAM audit trail, no secrets in Git | Requires ESO and Workload Identity per cluster |
 | Sealed Secrets / SOPS | Safe to commit encrypted values | Extra key-management workflow for every engineer |
 
-For this assignment, I left `secret.create: true` with obvious placeholder strings so reviewers can run `helm template` immediately. In real GKE prod, I'd swap that static Secret for `secret.create: false` + `existingSecret` synced by External Secrets Operator from GCP Secret Manager.
+Dev and staging keep obvious placeholder strings so reviewers can run `helm template` immediately. Production sets `secret.create: false` and references `data-sync-redis`, which is expected to be synced by External Secrets Operator from GCP Secret Manager.
 
 When I'd change it: if compliance requires zero Kubernetes Secret objects in `etcd`, switch to the Secret Manager CSI Driver.
 

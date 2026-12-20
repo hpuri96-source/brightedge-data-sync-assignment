@@ -57,15 +57,13 @@ helm upgrade --install data-sync helm/charts/data-sync \
 
 ### Install / upgrade — production (Helm only)
 
-In prod, I'd avoid letting Helm manage the Redis password at all and point `existingSecret` at a Secret synced by External Secrets Operator from GCP Secret Manager:
+Production values disable chart-managed credentials and reference `data-sync-redis`, which should be synced by External Secrets Operator from GCP Secret Manager before deployment:
 
 ```bash
 helm upgrade --install data-sync helm/charts/data-sync \
   --namespace data-sync \
   --create-namespace \
   -f helm/charts/data-sync/values.production.yaml \
-  --set secret.create=false \
-  --set secret.existingSecret="data-sync-redis" \
   --wait --timeout 5m
 ```
 
@@ -108,7 +106,10 @@ helm rollback data-sync <REVISION> --namespace data-sync
 
 ### Lint and syntax check
 
+Run these commands from the repository root. The explicit config path also works from WSL, where /mnt/c may be treated as a world-writable directory and Ansible otherwise ignores the repository config.
+
 ```bash
+export ANSIBLE_CONFIG="$PWD/ansible.cfg"
 ansible-lint ansible/
 ansible-playbook --syntax-check \
   -i ansible/inventory/hosts.ini \
@@ -141,9 +142,9 @@ Both the playbook and `roles/be-data-sync/tasks/main.yml` check `be_role | defau
 
 - **Placeholder image and repo:** `ghcr.io/brightedge/data-sync:v1.0.0` and `https://github.com/brightedge/data-sync.git` are placeholders. Swap them for your Artifact Registry path and real repo URL.
 - **External Redis:** I didn't bundle a Redis sub-chart inside `data-sync` — Redis is assumed to run separately (Memorystore or a standalone `bitnami/redis` release).
-- **Placeholder secrets:** `secret.create: true` is left on with `change-me-*` placeholders so `helm template` works without `--set`. In real staging/prod, disable it and use `existingSecret`.
+- **Placeholder secrets:** Dev and staging values use obvious `change-me-*` placeholders so `helm template` works without `--set`. Production uses `secret.create: false` and expects the ESO-managed `data-sync-redis` Secret to exist before deployment.
 - **Static `SECRET_CHECKSUM`:** `patch-deployment.yaml` holds a placeholder string; CI should inject the real SHA-256 on deploy.
 - **Dev PDB with 1 replica:** `values.yaml` keeps `pdb.enabled: true` (`minAvailable: 1`) so the template renders by default. That would block voluntary node drains at 1 replica, which is fine locally; staging (2) and prod (HPA min 3) stay drain-safe.
 - **Ansible VM Redis host:** `group_vars/service.yml` points to `be-redis-01.us-central1-a.internal` instead of `*.svc.cluster.local` because VMs can't resolve Kubernetes internal DNS without extra peering.
-- **Strict `ansible-lint` profile notes:** The assignment specifically asks for the `be-data-sync` role name and `data_sync_*` variable prefix. Under `ansible-lint`'s `production` profile, those trigger `role-name` (hyphen) and `var-naming[no-role-prefix]` advisories unless allowlisted in `.ansible-lint`.
-- **Local validation status:** Verified on Windows with Helm `v4.3.3` and `kubectl` `v1.38.0` (Kustomize `v5.8.3`) — all `helm lint`, `helm template`, and `kubectl kustomize` checks passed with 0 errors and `base-rendered.yaml` was regenerated directly by Helm. `ansible-playbook` and `ansible-lint` don't run natively on Windows (and WSL isn't installed here), so run those two in Linux, macOS, WSL, or GitHub Actions.
+- **Ansible role lookup:** Root `ansible.cfg` adds `ansible/roles` to the role search path, so the playbook can use the required `be-data-sync` role name without a relative-path lint violation.
+- **Local validation status:** Helm lint and rendering for default, staging, and production, the production render drift check, `kubectl kustomize`, the Ansible syntax check, and `ansible-lint` all pass. Ansible checks were run from Ubuntu 24.04 in WSL using Ansible 2.16.3 and ansible-lint 6.17.2; Helm and kubectl checks were run from Windows.

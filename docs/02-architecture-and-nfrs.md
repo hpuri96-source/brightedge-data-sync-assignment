@@ -94,7 +94,7 @@ flowchart LR
 
 ### Security
 - Pods match Kubernetes Pod Security Standards `restricted`: non-root UID/GID `1000`, `RuntimeDefault` seccomp, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true` (with a `64Mi` `/tmp` emptyDir), dropped `ALL` capabilities, and `automountServiceAccountToken: false`.
-- No real secrets in Git. Prod should set `secret.create: false` and `existingSecret` (ESO + GCP Secret Manager).
+- No real secrets in Git. Production values set `secret.create: false` and reference `data-sync-redis` (ESO + GCP Secret Manager); that Secret must exist before deployment.
 - VMs run as `/sbin/nologin` user `data-sync` with `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=strict`, `ProtectHome=true`, and `ReadWritePaths=/srv/data-sync`.
 - Follow-up I'd add in a real cluster: a `NetworkPolicy` allowing ingress on `8080` only from authorized callers + Prometheus, and egress only to Redis `6379` (plus DNS).
 

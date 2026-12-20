@@ -19,23 +19,6 @@ spec:
       app.kubernetes.io/instance: data-sync
 
 ---
-# Source: data-sync/templates/secret.yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: data-sync-secret
-  namespace: data-sync
-  labels:
-    helm.sh/chart: data-sync-1.0.0
-    app.kubernetes.io/name: data-sync
-    app.kubernetes.io/instance: data-sync
-    app.kubernetes.io/version: "v1.0.0"
-    app.kubernetes.io/managed-by: Helm
-type: Opaque
-data:
-  REDIS_PASSWORD: "Y2hhbmdlLW1lLXVzZS1leHRlcm5hbC1zZWNyZXRzLWluLXByb2Q="
-
----
 # Source: data-sync/templates/configmap.yaml
 apiVersion: v1
 kind: ConfigMap
@@ -109,7 +92,6 @@ spec:
       annotations:
         # Roll pods when chart-managed ConfigMap or Secret content changes.
         checksum/config: 5da8e3b7fbdf02b62f8dc9e5013d6031cc05737c3cd825f8c18f0c930cdebdbd
-        checksum/secret: 141925a49a49f22d02f1691e70bacb8e60d866db318a49a7ca4b23694783cf6f
       labels:
         helm.sh/chart: data-sync-1.0.0
         app.kubernetes.io/name: data-sync
@@ -174,7 +156,7 @@ spec:
             - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: data-sync-secret
+                  name: data-sync-redis
                   key: REDIS_PASSWORD
           lifecycle:
             preStop:
