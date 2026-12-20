@@ -17,6 +17,7 @@ spec:
     matchLabels:
       app.kubernetes.io/name: data-sync
       app.kubernetes.io/instance: data-sync
+
 ---
 # Source: data-sync/templates/secret.yaml
 apiVersion: v1
@@ -33,6 +34,7 @@ metadata:
 type: Opaque
 data:
   REDIS_PASSWORD: "Y2hhbmdlLW1lLXVzZS1leHRlcm5hbC1zZWNyZXRzLWluLXByb2Q="
+
 ---
 # Source: data-sync/templates/configmap.yaml
 apiVersion: v1
@@ -53,6 +55,7 @@ data:
   LOG_LEVEL: "INFO"
   WORKERS: "4"
   MAX_CONNECTIONS: "100"
+
 ---
 # Source: data-sync/templates/service.yaml
 apiVersion: v1
@@ -76,6 +79,7 @@ spec:
   selector:
     app.kubernetes.io/name: data-sync
     app.kubernetes.io/instance: data-sync
+
 ---
 # Source: data-sync/templates/deployment.yaml
 apiVersion: apps/v1
@@ -103,8 +107,9 @@ spec:
   template:
     metadata:
       annotations:
+        # Roll pods when chart-managed ConfigMap or Secret content changes.
         checksum/config: 5da8e3b7fbdf02b62f8dc9e5013d6031cc05737c3cd825f8c18f0c930cdebdbd
-        checksum/secret: 0dcd1c8ea8f641a1d21b08b708c36d2ecf3b54f3186bd197e18c70fd136938d6
+        checksum/secret: 141925a49a49f22d02f1691e70bacb8e60d866db318a49a7ca4b23694783cf6f
       labels:
         helm.sh/chart: data-sync-1.0.0
         app.kubernetes.io/name: data-sync
@@ -127,7 +132,7 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop:
-                - ALL
+              - ALL
             readOnlyRootFilesystem: true
           image: "ghcr.io/brightedge/data-sync:v1.0.0"
           imagePullPolicy: IfNotPresent
@@ -212,12 +217,14 @@ spec:
               cpu: 250m
               memory: 256Mi
           volumeMounts:
+            # Needed when readOnlyRootFilesystem is true.
             - name: tmp
               mountPath: /tmp
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+
 ---
 # Source: data-sync/templates/hpa.yaml
 apiVersion: autoscaling/v2
@@ -248,21 +255,22 @@ spec:
   behavior:
     scaleDown:
       policies:
-        - periodSeconds: 60
-          type: Percent
-          value: 25
+      - periodSeconds: 60
+        type: Percent
+        value: 25
       selectPolicy: Min
       stabilizationWindowSeconds: 300
     scaleUp:
       policies:
-        - periodSeconds: 60
-          type: Percent
-          value: 100
-        - periodSeconds: 60
-          type: Pods
-          value: 4
+      - periodSeconds: 60
+        type: Percent
+        value: 100
+      - periodSeconds: 60
+        type: Pods
+        value: 4
       selectPolicy: Max
       stabilizationWindowSeconds: 60
+
 ---
 # Source: data-sync/templates/servicemonitor.yaml
 apiVersion: monitoring.coreos.com/v1
