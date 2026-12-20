@@ -2,6 +2,9 @@
 - name: Provision and deploy data-sync service on GCP VMs
   hosts: service
   become: true
+  # Loaded explicitly because group_vars/ sits under ansible/, not next to inventory/ or playbooks/.
+  vars_files:
+    - ../group_vars/service.yml
 
   # Tags are set per-task inside the role so --tags install and --tags deploy stay separate.
   roles:
